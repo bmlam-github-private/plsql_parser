@@ -603,4 +603,23 @@ With the first sets computed, we can more efficiently parse the alternatives one
     RHS: [ "+" | "-" ] is not resolved properly presumably because f_rule_is_simple returns SQUARE_BRK while it should really returns NOT_SIMPLE! 
 	
 2026.11.13:
-	Debugging f_1_ebnf_to_simple_rules	: it seems that the 2nd gen rule return by pr_process_1_bracket_pair is not correct. Anyway  rhs: [ "+" | "-" ] does not get resolved and ran into infinite loop 
+	Debugging f_1_ebnf_to_simple_rules	: it seems that the 2nd gen rule return by pr_process_1_bracket_pair is not correct. Anyway  rhs: [ "+" | "-" ] does not get resolved and ran into infinite loop 	
+
+2026.11.14:
+	The bug in f_1_ebnf_to_simple_rules	and pr_process_1_bracket_pair is that the following rhs enters infinite loop:  [ "+" | "-" ] 
+	The fix should be in both subprograms ? 
+		pr_process_1_bracket_pair shall call f_ebnf_flatten_alternatives which will 1) replace current rhs with one single symbol e.g. optional_sing, but also outputs 2 new simple rules:
+			
+		mutated current work rule :  Subrule=0
+		  LHS= opt_sign
+		  RHS= opt_sign_sign
+
+		work rule 1:  Subrule=1
+		  LHS= opt_sign_sign
+		  RHS= "+" | "-"
+
+		work rule 2:  Subrule=2
+		  LHS= opt_sign_sign
+		  RHS= epsilon
+		  
+	Add code in pr_process_1_bracket_pair to handle special case for the pattern [ "+" | "-" ] . A new optional input paramenter p_lhs_current is required for this purpose so that the rules created by the flatten procedure can linked in the rule chain. Procedure needs to be compiled and tested! 

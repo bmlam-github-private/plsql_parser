@@ -53,3 +53,9 @@ According to AI, most expression grammar production rules fall into 4 or 5 struc
 	4. Terminal Leaf	primary ::= number_literal	Create a leaf node (NumberLiteral) using token metadata.
 	5. Grouping / Wrapper	primary ::= "(" expression ")"	Pass through or wrap in a ParenthesizedExpr node.
 
+
+Prompt 
+  Suppose for expression, one with two factors is represented as an AST node with binary operator, and the expression A * B * C is stored as a two level hierarchy. The same approach with binary operator however cannot be applied to column list in a SELECT statement. 
+  
+KI response:
+  SELECT-list should be stored in a flat list not a binary tree. 

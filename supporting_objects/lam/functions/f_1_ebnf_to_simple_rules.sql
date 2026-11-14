@@ -162,6 +162,11 @@ BEGIN
 					 ,pio_rhs_tokens  		=> v_rhs_tokens  			
 					 ,pio_work_rules  		=> v_rules_2nd_gen
 					) ;
+					-- check for empty new rhs which means the rhs has been mutated to have only one symbol the pio_work_rules already contains this mutated RULE
+					-- so no more expansion is needed 
+					IF v_rhs_tokens IS NULL 
+						v_expand_complex := FALSE; 
+					END IF;
 					--
 					SELECT listagg ( column_value, ' ' ) INTO v_new_rhs FROM TABLE ( v_rhs_tokens );
 					dbms_output.put_line('Ln'||$$plsql_line||' v_rhs_tokens: ' ||v_new_rhs  );

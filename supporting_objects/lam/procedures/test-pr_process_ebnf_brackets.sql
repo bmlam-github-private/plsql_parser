@@ -63,12 +63,13 @@ BEGIN
 	v_lhs_root      		:= 'root' ; 
 	v_source        		:= 'source' ; 
 	-- 
+IF false then 	
 	v_bracket_type 			:= 'SQUARE_BRK' ; 
 	v_testname := 'test 1 ' || v_bracket_type ;
 	v_subrule_prefix		:= 'sub1' ; 
 	v_rhs_tokens  			:= 			sys.odciVarchar2List(
 			'{', 'a'
-			, '[', 'b', '(', 'c', 'DANGLING', ')', ']'
+			, '[', 'b', '(', 'c', 'Something', ')', ']'
 			, '}'
 			); 
 	v_open_idx 				:= 3; 
@@ -90,6 +91,33 @@ BEGIN
 	-- v_work_rules  			:= parser_grammar_rule_simple_col() ; 
 	-- 
 	run_test( v_testname );
+end if; 	
 	--
+	v_bracket_type 			:= 'SQUARE_BRK' ; 
+	v_testname := ' has pipe ' || v_bracket_type ;
+	v_subrule_prefix		:= 'sub3';
+	v_rhs_tokens  			:= sys.odciVarchar2List( '[', '"+"', '|', '"-"', ']' ) ;
+	v_open_idx 				:= 1; 
+	v_close_idx 			:= 5; 
+	v_sequence 				:= v_sequence + 1 ; 
+	v_brk_suffix_map_json 	:= '{ "ROUND_BRK": "_g_", "CURLY_BRK": "_l_", "SQUARE_BRK": "_o_" }' ; 
+	v_work_rules  			:= parser_grammar_rule_simple_col() ; 
+	-- 
+	run_test( v_testname );
+	--
+	v_bracket_type 			:= 'CURLY_BRK' ; 
+	v_testname := ' has pipe ' || v_bracket_type ;
+	v_subrule_prefix		:= 'sub3';
+	v_rhs_tokens  			:= sys.odciVarchar2List( '{', '"+"', '|', '"-"', '}' ) ;
+	v_open_idx 				:= 1; 
+	v_close_idx 			:= 5; 
+	v_sequence 				:= v_sequence + 1 ; 
+	v_brk_suffix_map_json 	:= '{ "ROUND_BRK": "_g_", "CURLY_BRK": "_l_", "SQUARE_BRK": "_o_" }' ; 
+	v_work_rules  			:= parser_grammar_rule_simple_col() ; 
+	-- 
+	run_test( v_testname );
+	--
+--   
+	
 END;
 /	

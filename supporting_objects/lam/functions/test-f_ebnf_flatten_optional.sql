@@ -10,6 +10,7 @@ SET SERVEROUTPUT ON SIZE UNLIMITED;
 
 DECLARE
     v_results parser_grammar_rule_simple_col;
+	v_case_nr NUMBER := 0;
     
     PROCEDURE run_test 
     ( p_test_name  VARCHAR2
@@ -19,12 +20,14 @@ DECLARE
     ) IS
 		v_input_rhs Varchar2( 4000 );
     BEGIN
+		v_case_nr := v_case_nr + 1;
+		-- 
 		SELECT listagg( column_value, ' ' ) WITHIN GROUP ( ORDER BY rownum )
 		INTO v_input_rhs 
 		FROM TABLE ( p_tokens )
 		;
         dbms_output.put_line('--------------------------------------------------');
-        dbms_output.put_line('TEST CASE: ' || p_test_name);
+        dbms_output.put_line('TEST CASE: ' || v_case_nr||' '||p_test_name);
         dbms_output.put_line('Input RHS : ' || v_input_rhs);
         dbms_output.put_line('--------------------------------------------------');
         
@@ -52,7 +55,6 @@ DECLARE
         dbms_output.put_line(CHR(10));
     END run_test;
 BEGIN
-
     -- Test Case 1: Integer with optional sign 
     run_test(
         p_test_name => '1: Integer with optional sign',
@@ -60,7 +62,7 @@ BEGIN
         p_lhs_root  => 'stmt_root',
         p_tokens    => sys.odciVarchar2List('[', '"+"',  '|',  '"-"', ']', 'digit', '{', 'digit', '}')
     );
-
+if false then 
     -- Test Case 5: Wrong bracket pair
     run_test(
         p_test_name => '5: Wrong bracket pair',
@@ -68,5 +70,14 @@ BEGIN
         p_lhs_root  => 'arg_list',
         p_tokens    => sys.odciVarchar2List('expression', '{', 'expression', '}')
     );
+end if;
+    -- Test Case optional sign 
+    run_test(
+        p_test_name => ' optional sign',
+        p_lhs       => 'opt_sign',
+        p_lhs_root  => 'stmt_root',
+        p_tokens    => sys.odciVarchar2List('[', '"+"',  '|',  '"-"', ']' )
+    );
+
 END;
 /
