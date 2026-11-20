@@ -9,6 +9,7 @@ FROM dual;
 
 spool &spool_file 
 DECLARE
+	co_nl 	constant varchar2(10) := chr(10);
 	v_results parser_grammar_rule_simple_col;
 	
 	PROCEDURE run_test 
@@ -17,27 +18,26 @@ DECLARE
 	 ,p_rhs			VARCHAR2
 	) IS
 	BEGIN
-		dbms_output.put_line('--------------------------------------------------');
-		dbms_output.put_line('TEST CASE: ' || p_test_name);
-		dbms_output.put_line('Input RHS : ' || p_rhs);
-		dbms_output.put_line('--------------------------------------------------');
-		
 		v_results := f_1_ebnf_to_simple_rules(
 						  p_lhs			=> p_lhs
 						 ,p_source		=> 'TEST'
 						 ,p_rhs       	=> p_rhs 
 					 );
 					 
+		dbms_output.put_line('--------------------------------------------------');
+		dbms_output.put_line('TEST CASE: ' || p_test_name);
+		dbms_output.put_line(' Input LHS : ' || p_lhs ||' Input RHS : ' || p_rhs);
+		dbms_output.put_line('--------------------------------------------------');
+		
 		IF v_results.COUNT = 0 THEN
 			dbms_output.put_line('Result: (No rows returned)');
 		ELSE
 			FOR i IN 1..v_results.COUNT LOOP
-				dbms_output.put_line(
-					'Row ' || i || ': ' ||
-					'LHS=' || v_results(i).lhs || ' | ' ||
-					'RHS=' || v_results(i).rhs || ' | ' ||
-					--'Root=' || v_results(i).lhs_root || ' | ' ||
-					'Subrule=' || v_results(i).subrule_no
+				dbms_output.put_line
+					(  'Row ' || i || ': ' ||co_nl
+					 ||'  LHS=' || v_results(i).lhs ||'  Subrule_no=' || v_results(i).subrule_no ||co_nl 
+					 ||'  RHS=' || v_results(i).rhs 
+					 --'Root=' || v_results(i).lhs_root ||
 				);
 			END LOOP;
 		END IF;

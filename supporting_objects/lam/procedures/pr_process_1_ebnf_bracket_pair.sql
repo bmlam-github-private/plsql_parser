@@ -29,17 +29,18 @@ CREATE OR REPLACE PROCEDURE pr_process_1_bracket_pair
 	
     Special cases: 
 		when the brackets form the left and right boundary of rhs and the only other EBNF operators in between are pipes 
-		we process the rhs by flattening the bracket pair. 
+		we process the rhs by flattening the bracket pair. We also need to link p_lhs_current with the symbol of the flattend bracket pair
 	The new parser_grammar_rule_simple_rec instance is appended to pio_work_rules. 
 	pio_rhs_tokens shall have no gap in the indexes 
 */ 
   v_subrule_suffix VARCHAR2(100);
-  v_new_subrule    VARCHAR2(4000);
+  v_subrule_name    VARCHAR2(4000);
   v_new_rhs        VARCHAR2(32767);
   v_rhs_tokens_no_boundary_brackets	sys.odciVarchar2List := sys.odciVarchar2List();
   v_temp_work_rules parser_grammar_rule_simple_col;
   v_new_tokens     	sys.odciVarchar2List := sys.odciVarchar2List();
 BEGIN 
+	dbms_output.put_line( $$plsql_unit ||':'||$$plsql_line||' open/close: '||p_open_idx||' / '||p_close_idx ||' p_subrule_prefix: '||p_subrule_prefix );
   -- sanity checks
   IF TRUE then 
 	  IF 0 = 1
@@ -66,7 +67,7 @@ BEGIN
 	END IF;
    -- 
   -- 2. Construct the new subrule name
-  v_new_subrule := p_subrule_prefix || v_subrule_suffix || '_'||TO_CHAR(p_sequence);
+  v_subrule_name := p_subrule_prefix || v_subrule_suffix || '_'||TO_CHAR(p_sequence);
 
   -- check for special case where there is nothing left and right of the bracket pair 
   -- and some pipes are in between 
@@ -84,7 +85,7 @@ BEGIN
 	THEN 
 		IF p_bracket_type = 'SQUARE_BRK' THEN 
 			v_temp_work_rules := f_ebnf_flatten_optional
-				( p_lhs           => v_new_subrule
+				( p_lhs           => v_subrule_name
 				 ,p_lhs_root      => p_lhs_root 
 				 ,p_rhs_tokens    => pio_rhs_tokens 		-- use the list with original brackets 
 				 ,p_open_idx      => p_open_idx
@@ -92,14 +93,14 @@ BEGIN
 				 ,p_source        => p_source 
 				);
 		ELSE 
-			RAISE_APPLICATION_ERROR( 'Flattening logic not yet done for the relevant bracket type !' );
+			RAISE_APPLICATION_ERROR(-20001, 'Flattening logic not yet done for the relevant bracket type !' );
 		END IF;
 		-- create link from current lhs to new subrule 
 		v_temp_work_rules.extend;
 		v_temp_work_rules( v_temp_work_rules.last ) := 
 		  parser_grammar_rule_simple_rec  
 		    ( lhs           => p_lhs_current
-			 ,rhs           => v_new_subrule
+			 ,rhs           => v_subrule_name
 			 ,lhs_root      => p_lhs_root 
 			 ,subrule_no    => 1
 			 ,source        => p_source 
@@ -141,7 +142,7 @@ BEGIN
   -- 4. Create and append the new grammar rule record to pio_work_rules
   pio_work_rules.EXTEND;
   pio_work_rules(pio_work_rules.LAST) := parser_grammar_rule_simple_rec(
-      lhs        => v_new_subrule,
+      lhs        => v_subrule_name,
       rhs        => v_new_rhs,
       lhs_root   => p_lhs_root,
       subrule_no => p_sequence,
@@ -163,7 +164,7 @@ BEGIN
 
   -- Insert new subrule token
   v_new_tokens.EXTEND;
-  v_new_tokens(v_new_tokens.LAST) := v_new_subrule;
+  v_new_tokens(v_new_tokens.LAST) := v_subrule_name;
 
   -- Copy tokens after closing bracket
   IF p_close_idx < pio_rhs_tokens.COUNT THEN

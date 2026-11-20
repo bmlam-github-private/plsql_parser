@@ -45,6 +45,7 @@ DECLARE
 		 ,p_open_idx 			=> v_open_idx 				
 		 ,p_close_idx 			=> v_close_idx 			
 		 ,p_sequence 			=> v_sequence 				
+		 ,p_lhs_current			=> 'lhs_current'
 		 ,p_brk_suffix_map_json => v_brk_suffix_map_json 	
 		 ,pio_rhs_tokens  		=> v_rhs_tokens  			
 		 ,pio_work_rules  		=> v_work_rules  			
@@ -57,13 +58,15 @@ DECLARE
 		dbms_output.put_line( 'v_new_rhs: '|| v_new_rhs );
 		--
 		dbms_output.put_line( 'v_work_rules.count: '|| v_work_rules.count );
-		dbms_output.put_line( 'new workrule: '|| fn_format_grammar_rule( v_work_rules( v_work_rules.last ) ) );
+		-- 
+		FOR i IN 1 .. v_work_rules.count LOOP 
+			dbms_output.put_line( 'new workrule: '|| fn_format_grammar_rule( v_work_rules( i ) ) );
+		END LOOP ;
 	END run_test;
 BEGIN 	
 	v_lhs_root      		:= 'root' ; 
 	v_source        		:= 'source' ; 
 	-- 
-IF false then 	
 	v_bracket_type 			:= 'SQUARE_BRK' ; 
 	v_testname := 'test 1 ' || v_bracket_type ;
 	v_subrule_prefix		:= 'sub1' ; 
@@ -91,12 +94,12 @@ IF false then
 	-- v_work_rules  			:= parser_grammar_rule_simple_col() ; 
 	-- 
 	run_test( v_testname );
-end if; 	
 	--
-	v_bracket_type 			:= 'SQUARE_BRK' ; 
+IF false then 	
+	v_bracket_type 			:= 'CURLY_BRK' ; 
 	v_testname := ' has pipe ' || v_bracket_type ;
 	v_subrule_prefix		:= 'sub3';
-	v_rhs_tokens  			:= sys.odciVarchar2List( '[', '"+"', '|', '"-"', ']' ) ;
+	v_rhs_tokens  			:= sys.odciVarchar2List( '{', '"+"', '|', '"-"', '}' ) ;
 	v_open_idx 				:= 1; 
 	v_close_idx 			:= 5; 
 	v_sequence 				:= v_sequence + 1 ; 
@@ -104,11 +107,12 @@ end if;
 	v_work_rules  			:= parser_grammar_rule_simple_col() ; 
 	-- 
 	run_test( v_testname );
+end if; 	
 	--
-	v_bracket_type 			:= 'CURLY_BRK' ; 
+	v_bracket_type 			:= 'SQUARE_BRK' ; 
 	v_testname := ' has pipe ' || v_bracket_type ;
 	v_subrule_prefix		:= 'sub3';
-	v_rhs_tokens  			:= sys.odciVarchar2List( '{', '"+"', '|', '"-"', '}' ) ;
+	v_rhs_tokens  			:= sys.odciVarchar2List( '[', '"+"', '|', '"-"', ']' ) ;
 	v_open_idx 				:= 1; 
 	v_close_idx 			:= 5; 
 	v_sequence 				:= v_sequence + 1 ; 

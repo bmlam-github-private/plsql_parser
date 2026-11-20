@@ -623,3 +623,8 @@ With the first sets computed, we can more efficiently parse the alternatives one
 		  RHS= epsilon
 		  
 	Add code in pr_process_1_bracket_pair to handle special case for the pattern [ "+" | "-" ] . A new optional input paramenter p_lhs_current is required for this purpose so that the rules created by the flatten procedure can linked in the rule chain. Procedure needs to be compiled and tested! 
+	
+2026.11.20:
+	It seems that since my changes on 14.nov the chain of rules returned by f_1_ebnf_to_simple_rules or pr_process_1_bracket_pair has a missing link! The problem is most likely in pr_process_1_bracket_pair! 
+	
+	
