@@ -627,4 +627,4 @@ With the first sets computed, we can more efficiently parse the alternatives one
 2026.11.20:
 	It seems that since my changes on 14.nov the chain of rules returned by f_1_ebnf_to_simple_rules or pr_process_1_bracket_pair has a missing link! The problem is most likely in pr_process_1_bracket_pair! 
 	
-	
+	Refactored pr_process_1_bracket_pair to handle boundary brackets in more streamed-line fashion? Need to verify result of test script.

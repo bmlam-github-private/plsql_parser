@@ -32,14 +32,35 @@ CREATE OR REPLACE PROCEDURE pr_process_1_bracket_pair
 		we process the rhs by flattening the bracket pair. We also need to link p_lhs_current with the symbol of the flattend bracket pair
 	The new parser_grammar_rule_simple_rec instance is appended to pio_work_rules. 
 	pio_rhs_tokens shall have no gap in the indexes 
+	
+	-- General rules:
+	
+	lhs_symbol ::=  head <open_curly_or_square> body <close_bracket> tail : at least head or tail is not empty 
+	           ::= head <new_symbol> tail 
+			   --> new rules 
+			     <new_symbol> ::= <content of bracket pair including brackets 
+				 
+	lhs_symbol ::= "[" body "]"
+	           ::= epsilon | <new_symbol> 
+			   --> new rules 
+			     <new_symbol> ::= content of bracket pair excluding brackets ! 
+
+	lhs_symbol ::=  "{" body "}"
+	           ::=  body_list
+			   --> new rules 
+	           body_list ::= epsilon | body_list body
 */ 
-  v_subrule_suffix VARCHAR2(100);
+  v_subrule_suffix 	VARCHAR2(100);
   v_subrule_name    VARCHAR2(4000);
-  v_new_rhs        VARCHAR2(32767);
+  v_new_rhs        	VARCHAR2(32767);
   v_rhs_tokens_no_boundary_brackets	sys.odciVarchar2List := sys.odciVarchar2List();
   v_temp_work_rules parser_grammar_rule_simple_col;
   v_new_tokens     	sys.odciVarchar2List := sys.odciVarchar2List();
 BEGIN 
+  IF p_close_idx <= p_open_idx 
+  THEN 
+	 RAISE_APPLICATION_ERROR ( -20001, 'Open / close index positions invalid: '||p_open_idx||' / '||p_close_idx );
+  END IF;
 	dbms_output.put_line( $$plsql_unit ||':'||$$plsql_line||' open/close: '||p_open_idx||' / '||p_close_idx ||' p_subrule_prefix: '||p_subrule_prefix );
   -- sanity checks
   IF TRUE then 
@@ -69,54 +90,15 @@ BEGIN
   -- 2. Construct the new subrule name
   v_subrule_name := p_subrule_prefix || v_subrule_suffix || '_'||TO_CHAR(p_sequence);
 
-  -- check for special case where there is nothing left and right of the bracket pair 
-  -- and some pipes are in between 
-  IF p_open_idx = 1 AND p_close_idx = pio_rhs_tokens.count 
-	AND p_close_idx > p_open_idx + 1
-  THEN 
-	-- construct list of tokens excluding the brackets to see if PIPES is returned 
-	FOR ix IN p_open_idx + 1 .. p_close_idx - 1 
-	LOOP 
-		v_rhs_tokens_no_boundary_brackets.extend;
-		v_rhs_tokens_no_boundary_brackets ( v_rhs_tokens_no_boundary_brackets.last ) := pio_rhs_tokens( ix );
-	END LOOP ;
-	--
-	IF f_rule_is_simple ( v_rhs_tokens_no_boundary_brackets ) = 'PIPES' 
-	THEN 
-		IF p_bracket_type = 'SQUARE_BRK' THEN 
-			v_temp_work_rules := f_ebnf_flatten_optional
-				( p_lhs           => v_subrule_name
-				 ,p_lhs_root      => p_lhs_root 
-				 ,p_rhs_tokens    => pio_rhs_tokens 		-- use the list with original brackets 
-				 ,p_open_idx      => p_open_idx
-				 ,p_close_idx     => p_close_idx
-				 ,p_source        => p_source 
-				);
-		ELSE 
-			RAISE_APPLICATION_ERROR(-20001, 'Flattening logic not yet done for the relevant bracket type !' );
-		END IF;
-		-- create link from current lhs to new subrule 
-		v_temp_work_rules.extend;
-		v_temp_work_rules( v_temp_work_rules.last ) := 
-		  parser_grammar_rule_simple_rec  
-		    ( lhs           => p_lhs_current
-			 ,rhs           => v_subrule_name
-			 ,lhs_root      => p_lhs_root 
-			 ,subrule_no    => 1
-			 ,source        => p_source 
-			);
-		-- merge rules 
-		pio_work_rules := pio_work_rules MULTISET UNION ALL v_temp_work_rules;
-		--
-		pio_rhs_tokens.delete; 		-- to indicate to caller: pio_work_rules has everything needed to proceed 
-		-- 
-		RETURN;
-	END IF;	-- is special case 
-  END IF; -- consider special case 
-
-  -- 3. Not the special case - Extract and concatenate the tokens *between* the open and close brackets for the new RHS
   v_new_rhs := '';
-  IF p_close_idx > p_open_idx  THEN
+  CASE 
+  WHEN p_open_idx  		> 1 
+	OR p_close_idx 		< pio_rhs_tokens.count 
+	OR p_bracket_type 	= 'ROUND_BRK' 
+  -- 
+  -- bracket pairs needs to be replaced with new symbol 
+  -- Extract and concatenate the tokens *between* the open and close brackets for the new RHS
+  THEN
 	  IF p_bracket_type = 'ROUND_BRK' 
 	  THEN 
 	  -- if the bracket pair is round, we want to remove them from the new RHS 
@@ -137,45 +119,90 @@ BEGIN
 		  END IF;
 		END LOOP;
 	  END IF;
-  END IF; -- plausi check open and close index 
 
-  -- 4. Create and append the new grammar rule record to pio_work_rules
-  pio_work_rules.EXTEND;
-  pio_work_rules(pio_work_rules.LAST) := parser_grammar_rule_simple_rec(
-      lhs        => v_subrule_name,
-      rhs        => v_new_rhs,
-      lhs_root   => p_lhs_root,
-      subrule_no => p_sequence,
-      source     => p_source
-  );
-
-  -- 5. Rebuild pio_rhs_tokens:
-  --    - Keep tokens before p_open_idx
-  --    - Insert the new subrule token (replacing the bracket pair and inner tokens entirely)
-  --    - Keep tokens after p_close_idx
-  
-  -- Copy tokens before opening bracket
-  IF p_open_idx > 1 THEN
-    FOR i IN 1 .. (p_open_idx - 1) LOOP
-      v_new_tokens.EXTEND;
-      v_new_tokens(v_new_tokens.LAST) := pio_rhs_tokens(i);
-    END LOOP;
-  END IF;
-
-  -- Insert new subrule token
-  v_new_tokens.EXTEND;
-  v_new_tokens(v_new_tokens.LAST) := v_subrule_name;
-
-  -- Copy tokens after closing bracket
-  IF p_close_idx < pio_rhs_tokens.COUNT THEN
-    FOR i IN (p_close_idx + 1) .. pio_rhs_tokens.COUNT LOOP
-      v_new_tokens.EXTEND;
-      v_new_tokens(v_new_tokens.LAST) := pio_rhs_tokens(i);
-    END LOOP;
-  END IF;
-
-  -- Assign back to IN OUT parameter with dense indices
-  pio_rhs_tokens := v_new_tokens;
+	  -- Create and append the new grammar rule record to pio_work_rules
+	  pio_work_rules.EXTEND;
+	  pio_work_rules(pio_work_rules.LAST) := parser_grammar_rule_simple_rec(
+		  lhs        => v_subrule_name,
+		  rhs        => v_new_rhs,
+		  lhs_root   => p_lhs_root,
+		  subrule_no => p_sequence,
+		  source     => p_source
+	  );
+	  -- Rebuild pio_rhs_tokens:
+	  --    - Keep tokens before p_open_idx
+	  --    - Insert the new subrule token (replacing the bracket pair and inner tokens entirely)
+	  --    - Keep tokens after p_close_idx
+	  FOR i IN 1 .. (p_open_idx - 1) LOOP
+		  v_new_tokens.EXTEND;
+		  v_new_tokens(v_new_tokens.LAST) := pio_rhs_tokens(i);
+	  END LOOP;
+	  --
+	  -- Insert new subrule token
+	  v_new_tokens.EXTEND;
+	  v_new_tokens(v_new_tokens.LAST) := v_subrule_name;
+	  -- 
+	  -- Copy tokens after closing bracket
+	  IF p_close_idx < pio_rhs_tokens.COUNT THEN
+		FOR i IN (p_close_idx + 1) .. pio_rhs_tokens.COUNT LOOP
+		  v_new_tokens.EXTEND;
+		  v_new_tokens(v_new_tokens.LAST) := pio_rhs_tokens(i);
+		END LOOP;
+	  END IF;
+	  -- Assign back to IN OUT parameter with dense indices
+	  pio_rhs_tokens := v_new_tokens;
+  -- Special case 
+  WHEN 	p_open_idx = 1 AND p_close_idx = pio_rhs_tokens.count -- boolean expression is redundant but for documentation OK 
+  THEN 
+	DECLARE 
+  	  v_bracket_body       	VARCHAR2(32767);
+	  v_subrule_rhs       	VARCHAR2(32767);
+	BEGIN 
+		-- 
+		-- copy the bracketed content excluding the boundary brackets 
+		FOR i IN p_open_idx + 1 .. p_close_idx - 1 
+		LOOP 
+		  v_bracket_body := 
+			CASE WHEN v_bracket_body IS NOT NULL THEN v_bracket_body||' ' END 
+			|| pio_rhs_tokens( i );
+		END LOOP;
+		-- 
+		CASE  p_bracket_type 
+		WHEN  'SQUARE_BRK' 
+		THEN 
+		  -- Rebuild pio_rhs_tokens:
+		  pio_rhs_tokens := sys.odciVarchar2List( 'epsilon', '|', v_subrule_name );
+		  -- 
+		  pio_work_rules.EXTEND;
+		  pio_work_rules(pio_work_rules.LAST) := parser_grammar_rule_simple_rec(
+			  lhs        => v_subrule_name,
+			  rhs        => v_bracket_body,
+			  lhs_root   => p_lhs_root,
+			  subrule_no => p_sequence,
+			  source     => p_source
+		  );
+		WHEN 'CURLY_BRK'
+		THEN 
+		  -- Rebuild pio_rhs_tokens:
+		  pio_rhs_tokens := sys.odciVarchar2List( v_subrule_name );
+		  -- 
+		  v_subrule_rhs := 'epsilon'
+			||' '||'|'
+			||' '||v_subrule_name 
+			||' '||v_bracket_body 
+			;
+		  
+		  pio_work_rules.EXTEND;
+		  pio_work_rules(pio_work_rules.LAST) := parser_grammar_rule_simple_rec(
+			  lhs        => v_subrule_name,
+			  rhs        => v_subrule_rhs,
+			  lhs_root   => p_lhs_root,
+			  subrule_no => p_sequence,
+			  source     => p_source
+		  );
+		END CASE;  -- special case bracket_type 
+	END;	-- special case variable scope 
+  END CASE; 
 END;
 /
 

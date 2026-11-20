@@ -1,6 +1,6 @@
 SET SERVEROUTPUT ON 
 DECLARE 
-	v_testname				VARCHAR2(200);
+	v_test_base_name				VARCHAR2(200);
 	v_subrule_prefix		VARCHAR2(200);
 	v_lhs_root      		VARCHAR2(200);
 	v_source        		VARCHAR2(200);
@@ -11,6 +11,7 @@ DECLARE
 	v_brk_suffix_map_json 	VARCHAR2(1000);
 	v_rhs_tokens  		sys.odciVarchar2List ;
 	v_work_rules  		parser_grammar_rule_simple_col ;
+	v_test_seq			NUMBER := 0;
 	--
 	 FUNCTION fn_format_grammar_rule 
 	( p_rule parser_grammar_rule_simple_rec 
@@ -27,8 +28,9 @@ DECLARE
 		v_old_rhs 			VARCHAR2(1000);
 		v_new_rhs 			VARCHAR2(1000);
 	BEGIN 
+		v_test_seq := v_test_seq + 1;
 		dbms_output.put_line ( lpad ('*', 60 , '**' ) );
-		dbms_output.put_line ( ' Test '|| p_testname );
+		dbms_output.put_line ( ' Test '|| v_test_seq ||' '||p_testname );
 		dbms_output.put_line ( lpad ('*', 60 , '**' ) );
 		-- prepare old v_rhs_tokens for outpt 
 		SELECT LISTAGG(COLUMN_VALUE, ' ') WITHIN GROUP (ORDER BY ROWNUM)
@@ -68,7 +70,7 @@ BEGIN
 	v_source        		:= 'source' ; 
 	-- 
 	v_bracket_type 			:= 'SQUARE_BRK' ; 
-	v_testname := 'test 1 ' || v_bracket_type ;
+	v_test_base_name := 'resolve bracket-pair inbetween ' || v_bracket_type ;
 	v_subrule_prefix		:= 'sub1' ; 
 	v_rhs_tokens  			:= 			sys.odciVarchar2List(
 			'{', 'a'
@@ -81,10 +83,10 @@ BEGIN
 	v_brk_suffix_map_json 	:= '{ "ROUND_BRK": "_grp_", "CURLY_BRK": "_lst_", "SQUARE_BRK": "_opt_" }' ; 
 	v_work_rules  			:= parser_grammar_rule_simple_col() ; 
 	-- 
-	run_test( v_testname );
+	run_test( v_test_base_name );
 	--
 	v_bracket_type 			:= 'ROUND_BRK' ; 
-	v_testname := 'test 2' || v_bracket_type ;
+	v_test_base_name := ' Test on last new subrule of previous test. Bracket: ' || v_bracket_type ;
 	v_subrule_prefix		:= 'sub2' ; 
 	v_rhs_tokens  			:= 	parser_rule_util.dbx_tokenize_rhs( v_work_rules( v_work_rules.last ).rhs ); 
 	v_open_idx 				:= 3; 
@@ -93,11 +95,10 @@ BEGIN
 	v_brk_suffix_map_json 	:= '{ "ROUND_BRK": "_g_", "CURLY_BRK": "_l_", "SQUARE_BRK": "_o_" }' ; 
 	-- v_work_rules  			:= parser_grammar_rule_simple_col() ; 
 	-- 
-	run_test( v_testname );
+	run_test( v_test_base_name );
 	--
-IF false then 	
 	v_bracket_type 			:= 'CURLY_BRK' ; 
-	v_testname := ' has pipe ' || v_bracket_type ;
+	v_test_base_name := v_bracket_type ||' with pipes';
 	v_subrule_prefix		:= 'sub3';
 	v_rhs_tokens  			:= sys.odciVarchar2List( '{', '"+"', '|', '"-"', '}' ) ;
 	v_open_idx 				:= 1; 
@@ -106,11 +107,10 @@ IF false then
 	v_brk_suffix_map_json 	:= '{ "ROUND_BRK": "_g_", "CURLY_BRK": "_l_", "SQUARE_BRK": "_o_" }' ; 
 	v_work_rules  			:= parser_grammar_rule_simple_col() ; 
 	-- 
-	run_test( v_testname );
-end if; 	
+	run_test( v_test_base_name );
 	--
 	v_bracket_type 			:= 'SQUARE_BRK' ; 
-	v_testname := ' has pipe ' || v_bracket_type ;
+	v_test_base_name := ' has pipe ' || v_bracket_type ;
 	v_subrule_prefix		:= 'sub3';
 	v_rhs_tokens  			:= sys.odciVarchar2List( '[', '"+"', '|', '"-"', ']' ) ;
 	v_open_idx 				:= 1; 
@@ -119,7 +119,32 @@ end if;
 	v_brk_suffix_map_json 	:= '{ "ROUND_BRK": "_g_", "CURLY_BRK": "_l_", "SQUARE_BRK": "_o_" }' ; 
 	v_work_rules  			:= parser_grammar_rule_simple_col() ; 
 	-- 
-	run_test( v_testname );
+	run_test( v_test_base_name );
+	--
+	--
+	v_bracket_type 			:= 'CURLY_BRK' ; 
+	v_test_base_name := v_bracket_type ||' NOT OPENING with pipes';
+	v_subrule_prefix		:= 'sub3';
+	v_rhs_tokens  			:= sys.odciVarchar2List( 'head', '{', '"+"', '|', '"-"', '}' ) ;
+	v_open_idx 				:= 2; 
+	v_close_idx 			:= 6; 
+	v_sequence 				:= v_sequence + 1 ; 
+	v_brk_suffix_map_json 	:= '{ "ROUND_BRK": "_g_", "CURLY_BRK": "_l_", "SQUARE_BRK": "_o_" }' ; 
+	v_work_rules  			:= parser_grammar_rule_simple_col() ; 
+	-- 
+	run_test( v_test_base_name );
+	--
+	v_bracket_type 			:= 'SQUARE_BRK' ; 
+	v_test_base_name := v_bracket_type || ' with pipes but NOT closing';
+	v_subrule_prefix		:= 'sub3';
+	v_rhs_tokens  			:= sys.odciVarchar2List( '[', '"+"', '|', '"-"', ']' , 'tail' ) ;
+	v_open_idx 				:= 1; 
+	v_close_idx 			:= 5; 
+	v_sequence 				:= v_sequence + 1 ; 
+	v_brk_suffix_map_json 	:= '{ "ROUND_BRK": "_g_", "CURLY_BRK": "_l_", "SQUARE_BRK": "_o_" }' ; 
+	v_work_rules  			:= parser_grammar_rule_simple_col() ; 
+	-- 
+	run_test( v_test_base_name );
 	--
 --   
 	
