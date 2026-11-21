@@ -45,10 +45,11 @@ CREATE OR REPLACE PROCEDURE pr_process_1_bracket_pair
 			   --> new rules 
 			     <new_symbol> ::= content of bracket pair excluding brackets ! 
 
-	lhs_symbol ::=  "{" body "}"
-	           ::=  body_list
+	lhs_symbol ::=  "{" stuff "}"
+	           ::=  stuff_list
 			   --> new rules 
-	           body_list ::= epsilon | body_list body
+	           stuff_list ::= epsilon | stuff stuff_list 
+			   NOTE: if stuff has more than 1 token and is not wrapped in round brackets, we need round-bracket wrap the stuff 
 */ 
   v_subrule_suffix 	VARCHAR2(100);
   v_subrule_name    VARCHAR2(4000);
@@ -157,11 +158,13 @@ BEGIN
 	DECLARE 
   	  v_bracket_body       	VARCHAR2(32767);
 	  v_subrule_rhs       	VARCHAR2(32767);
+	  v_body_token_cnt		NUMBER := 0;
 	BEGIN 
 		-- 
 		-- copy the bracketed content excluding the boundary brackets 
 		FOR i IN p_open_idx + 1 .. p_close_idx - 1 
 		LOOP 
+		  v_body_token_cnt := v_body_token_cnt + 1;
 		  v_bracket_body := 
 			CASE WHEN v_bracket_body IS NOT NULL THEN v_bracket_body||' ' END 
 			|| pio_rhs_tokens( i );
@@ -188,8 +191,12 @@ BEGIN
 		  -- 
 		  v_subrule_rhs := 'epsilon'
 			||' '||'|'
+			||' '|| CASE 
+					WHEN v_body_token_cnt > 1 AND substr( v_bracket_body, 1, 1 ) <> ')' 
+					THEN '( '||v_bracket_body||' )' 	-- roundbracket the stuff 
+					ELSE v_bracket_body
+					END 
 			||' '||v_subrule_name 
-			||' '||v_bracket_body 
 			;
 		  
 		  pio_work_rules.EXTEND;

@@ -27,7 +27,7 @@ BEGIN
 	FOR i IN 1 .. vtab_ebnf_rules.count 
 	LOOP 
 		v_ebnf_rule := vtab_ebnf_rules( i );
-		vtab_ret_tmp := parser_rule_util. fn_1_ebnf_to_simple
+		vtab_ret_tmp := /* parser_rule_util. fn_1_ebnf_to_simple*/ f_1_ebnf_to_simple_rules 
 					( p_lhs=> v_ebnf_rule.lhs 
 					, p_rhs=> v_ebnf_rule.rhs 
 					, p_source=> v_source_normed 

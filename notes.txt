@@ -628,3 +628,8 @@ With the first sets computed, we can more efficiently parse the alternatives one
 	It seems that since my changes on 14.nov the chain of rules returned by f_1_ebnf_to_simple_rules or pr_process_1_bracket_pair has a missing link! The problem is most likely in pr_process_1_bracket_pair! 
 	
 	Refactored pr_process_1_bracket_pair to handle boundary brackets in more streamed-line fashion? Need to verify result of test script.
+	
+2026.11.21:
+	Test drive for the most basic grammer signed integer should be OK if "token match" is more granular and did not abstract signed integer to NUMBER_LITERAL. Next test grammar can be more complex. 
+	Still the bracketing stuff has not been thouroughly tested! May a grammar for a simple SELECT statement is appropiate!
+	

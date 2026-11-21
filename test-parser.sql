@@ -24,7 +24,7 @@ order by lhs
 select source, count(1)
 from parser_alt_token 
 where 1=1
-  and source =  UPPER( 'ora_select_statement' )
+  and source =  UPPER( 'sinteger' )
 --  and regexp_like ( symbol, '^"[A-Z_]+"$' )
 group by source
 ;
@@ -47,8 +47,8 @@ group by source
         FROM parser_alt_token t1
         WHERE 1=1
 --        and lhs = cp_lhs 
-         AND source = 'PLSQL_EXCLUDING_SQL'
-         AND symbol like '<%>'
+         AND source = upper( 'signed_integer' )
+--         AND symbol like '<%>'
 --  and ( lhs like '%statment%' or symbol like '%statement%' )
 AND not exists ( select 1 from parser_alt_token t2 where t2.lhs = t1.symbol )         
 --        ORDER BY null
@@ -172,7 +172,9 @@ CROSS JOIN
     --TABLE ( parser_rule_util. fn_ebnf_clob_to_simple (  , p_source => :source 
 --
 --    TABLE ( f_grammar_2_simple_rules    ( p_grammar =>         grama.txt --    , p_source_key => :source 
-    TABLE ( parser_rule_util. fn_1_ebnf_to_simple (p_source => :source , p_lhs => 'ora_select_stmt', p_rhs => '[with_clause] query_block { set_operator  query_block} [ order_by_clause ] [for_update_clause] ' 
+    TABLE ( f_1_ebnf_to_simple_rules (p_source => :source 
+            , p_lhs => 'signed_integer'
+                , p_rhs => '[ "+" | "-" ] digit { digit } ' 
      ) ) t
 order by lhs_root, lhs, subrule_no    
      ;

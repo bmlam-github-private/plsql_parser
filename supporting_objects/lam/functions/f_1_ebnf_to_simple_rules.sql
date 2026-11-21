@@ -42,6 +42,8 @@ BEGIN
  			 ,lhs_root	=> p_rhs 
  			 ,source	=> p_source 
 			) ;
+	v_final_rules.extend;
+	v_final_rules( v_final_rules.last ) := v_rules_1st_gen( v_rules_1st_gen.last ); 	-- Save the original for reference 
 	-- 
 	-- we hope that eventually all work rules will have been consumed and found surrogates in v_final_rules 
 	
@@ -55,6 +57,8 @@ BEGIN
 		END IF;
 		--
 		EXIT WHEN v_rules_1st_gen.count = 0;
+		--
+		-- process 1st generation 
 		--
 		dbms_output.put_line($$plsql_unit||':'||$$plsql_line||' v_rules_1st_gen.count: ' ||  v_rules_1st_gen.count);
 		FOR ix_1st_gen IN 1 .. v_rules_1st_gen.count 
@@ -82,7 +86,7 @@ BEGIN
 					 ,p_close_idx	=> NULL 
 					 ,p_source  	=> p_source
 					) ;
-        dbms_output.put_line($$plsql_unit||':'||$$plsql_line||' v_simple_rules.count: ' ||  v_simple_rules.count);
+				dbms_output.put_line($$plsql_unit||':'||$$plsql_line||' v_simple_rules.count: ' ||  v_simple_rules.count);
 				v_final_rules := v_final_rules MULTISET UNION ALL v_simple_rules;
 			-- 
 			WHEN co_brack_type_square
@@ -122,13 +126,15 @@ BEGIN
 				RAISE_APPLICATION_ERROR( -20001, 'Return value of f_rule_is_simple not expected: '||v_rule_simple_type );
 			END CASE;
 			--
-        dbms_output.put_line($$plsql_unit||':'||$$plsql_line||' v_final_rules.count: ' ||  v_final_rules.count);
+			-- Expand RHS of current indexed rule 
+			--
+			dbms_output.put_line($$plsql_unit||':'||$$plsql_line||' v_final_rules.count: ' ||  v_final_rules.count);
 			v_sequence := 0;
 			v_expand_iter := 0;
 			WHILE v_expand_complex  
 			LOOP 
 				v_expand_iter := v_expand_iter + 1;
-        dbms_output.put_line( co_nl||$$plsql_unit||':'||$$plsql_line||' ************** ' ||' v_expand_iter: ' ||v_expand_iter );
+			dbms_output.put_line( co_nl||$$plsql_unit||':'||$$plsql_line||' ************** ' ||' v_expand_iter: ' ||v_expand_iter );
 				IF v_expand_iter > 10 THEN 
 					-- 
 					RAISE_APPLICATION_ERROR( -20001, 'expansion of brackets reached '||v_expand_iter||' iterations!' );
@@ -141,7 +147,7 @@ BEGIN
 					 ,po_close_idx		=> v_close_idx
 					);
 				-- 
-        dbms_output.put_line($$plsql_unit||':'||$$plsql_line||' v_bracket_type: ' ||v_bracket_type||' v_open_idx: ' ||v_open_idx||' v_close_idx: ' ||v_close_idx );
+			dbms_output.put_line($$plsql_unit||':'||$$plsql_line||' v_bracket_type: ' ||v_bracket_type||' v_open_idx: ' ||v_open_idx||' v_close_idx: ' ||v_close_idx );
 				CASE 		
 				WHEN v_bracket_type IN 
 					( co_brack_type_curly
@@ -162,11 +168,6 @@ BEGIN
 					 ,pio_rhs_tokens  		=> v_rhs_tokens  			
 					 ,pio_work_rules  		=> v_rules_2nd_gen
 					) ;
-					-- check for empty new rhs which means the rhs has been mutated to have only one symbol the pio_work_rules already contains this mutated RULE
-					-- so no more expansion is needed 
-					IF v_rhs_tokens IS NULL THEN 
-						v_expand_complex := FALSE; 
-					END IF;
 					--
 					SELECT listagg ( column_value, ' ' ) INTO v_new_rhs FROM TABLE ( v_rhs_tokens );
 					dbms_output.put_line($$plsql_unit||':'||$$plsql_line||' v_rhs_tokens: ' ||v_new_rhs  );
@@ -177,16 +178,22 @@ BEGIN
 				ELSE 
 					-- move the rule to 2nd gen and set loop end flag 
 					v_rules_2nd_gen.extend;
-					v_rules_2nd_gen ( v_rules_2nd_gen.last ) := v_rules_1st_gen( ix_1st_gen );
-					v_rules_2nd_gen ( v_rules_2nd_gen.last ).rhs := v_new_rhs;  	 -- this is the link to the produced rules 
-        dbms_output.put_line($$plsql_unit||':'||$$plsql_line||' curr rule lhs : ' ||v_rules_1st_gen( ix_1st_gen ).lhs ||' new rhs: ' ||v_new_rhs  );
+					v_rules_2nd_gen ( v_rules_2nd_gen.last ) := 
+							 parser_grammar_rule_simple_rec 
+										( lhs		=> v_rules_1st_gen( ix_1st_gen ).lhs 
+										 ,rhs		=> v_new_rhs -- this is the link to the produced rules 
+										 ,subrule_no=> 1
+										 ,lhs_root	=> p_lhs 
+										 ,source	=> p_source 
+										) ;
+					dbms_output.put_line($$plsql_unit||':'||$$plsql_line||' curr rule lhs : ' ||v_rules_1st_gen( ix_1st_gen ).lhs ||' new rhs: ' ||v_new_rhs  );
 					v_expand_complex := FALSE;
 				END CASE; 
 			END LOOP; -- v_expand_complex 
 			dbms_output.put_line($$plsql_unit||':'||$$plsql_line||' v_rules_2nd_gen.count: ' ||  v_rules_2nd_gen.count);
 			--
 		END LOOP; -- over v_rules_1st_gen 
-		dbms_output ( rpad( '*', 80, '*' ) );
+		dbms_output.put_line ( rpad( '*', 80, '*' ) );
 	dbms_output.put_line($$plsql_unit||':'||$$plsql_line||' v_rules_2nd_gen.count: ' ||  v_rules_2nd_gen.count);
 		v_rules_1st_gen := v_rules_2nd_gen;
 		v_rules_2nd_gen := parser_grammar_rule_simple_col(); 

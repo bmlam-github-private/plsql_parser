@@ -100,7 +100,7 @@ BEGIN
 	v_bracket_type 			:= 'CURLY_BRK' ; 
 	v_test_base_name := v_bracket_type ||' with pipes';
 	v_subrule_prefix		:= 'sub3';
-	v_rhs_tokens  			:= sys.odciVarchar2List( '{', '"+"', '|', '"-"', '}' ) ;
+	v_rhs_tokens  			:= sys.odciVarchar2List( '{', 'a', '|', 'b', '}' ) ;
 	v_open_idx 				:= 1; 
 	v_close_idx 			:= 5; 
 	v_sequence 				:= v_sequence + 1 ; 
