@@ -15,11 +15,12 @@ SELECT *
 from long_log
 order by id desc fetch first 100 rows only 
 ;
-SELECT *
+SELECT lhs, subrule_no, lhs_root, rhs, source 
 fROM parser_grammar_rule_simple 
 where 1=1
--- lhs_root = '<<variable_or_function>>'
-order by lhs 
+-- AND lower( lhs_root) = 'ora_select_statement'
+ AND lower( source) = 'ora_select_statement'
+order by lhs --, alt_no
 ;
 select source, count(1)
 from parser_alt_token 
