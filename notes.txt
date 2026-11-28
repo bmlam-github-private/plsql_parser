@@ -633,3 +633,11 @@ With the first sets computed, we can more efficiently parse the alternatives one
 	Test drive for the most basic grammer signed integer should be OK if "token match" is more granular and did not abstract signed integer to NUMBER_LITERAL. Next test grammar can be more complex. 
 	Still the bracketing stuff has not been thouroughly tested! May a grammar for a simple SELECT statement is appropiate!
 	
+2026.11.28:
+	Waste 90 minutest to fix a stupid error: FOR i IN .. LENGTH( v_str ) while str is NULL which raises an error with line pointing to END LOOP; 
+	Next error: 
+		Fehlerbericht -
+		ORA-00001: Unique Constraint (LAM.PARSER_GRAMMAR_RULE_SIMPLE_UK1) verletzt
+		ORA-06512: in "LAM.PR_REFRESH_RAT_OF_GRAMMAR", Zeile 26	
+	
+	

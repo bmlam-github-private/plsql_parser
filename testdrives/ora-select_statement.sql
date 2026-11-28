@@ -3,7 +3,7 @@ VAR grammar 	CLOB
 VAR package_name		VARCHAR2 
 VAR test_compile_status	VARCHAR2 
 VAR test_code_1			VARCHAR2 
-
+VAR plsql_block_msg     VARCHAR2 
 
 
 
@@ -16,6 +16,13 @@ BEGIN
 	;
 	:package_name :=  upper( 'pkg_'||:source_key );
     DBMS_output.put_line( 'source_key: '||upper( :source_key ) );
+	--
+	:test_code_1 := 'SELECT ename, hiredate, sal * 1.1 new_sal, 
+						(SELECT d.name FROM dept d WhERE d.no = e.deptno ) AS dept
+					FROM emp e 
+					WHERE sal < 10*1000
+						';
+	-- ================================================================
 	:grammar := q'[
 # 2026.11.03: Removed arrow brackets and quote SQL keywords
 #
@@ -156,12 +163,6 @@ literal ::= number_literal
             | "NULL"
 ;			
 ]';
-	--
-	:test_code_1 := 'SELECT ename, hiredate, sal * 1.1 new_sal, 
-						(SELECT d.name FROM dept d WhERE d.no = e.deptno ) AS dept
-					FROM emp e 
-					WHERE sal < 10*1000
-						';
 END;
 /
 
@@ -179,6 +180,7 @@ BEGIN
 		);
 END;
 /
+SET SERVEROUTPUT off 
 
 
 
@@ -192,6 +194,7 @@ DECLARE
 	v_spec		CLOB; 
 	v_body		CLOB; 
 BEGIN 
+  :plsql_block_msg := 'abort at start'; RETURN; 
 	--
 	v_spec := parser_grammar_gen. fn_get_parser_package_code ( 
         p_source => :source_key , p_package_name => :package_name 
@@ -227,11 +230,15 @@ dbms_output.disable;
 			RAISE; 
 	END ;
 	--
+  :plsql_block_msg := 'normal end'; 
 END; 
 /
 
 PROMPT If no exception, package has been created or replace 
 PRINT :package_name 
+
+PROMPT plsql_block_msg 
+PRINT :plsql_block_msg 
 
 PAUSE 
 
@@ -258,6 +265,7 @@ DECLARE
 	vtab_lexer_token lexer_token_col;
 	v_success	BOOLEAN; 
 BEGIN 
+ :plsql_block_msg:= 'abort at start'; RETURN;
 	vtab_lexer_token := plsql_lexer. code_to_lang_tokens
 		( pi_code => :test_code_1
 		 ,pi_grammar_source => :source_key 
@@ -268,8 +276,13 @@ BEGIN
 		 ,po_success	 => v_success
 		 );
 	:test_compile_status := 'Test compile success: '|| case v_success WHEN TRUE THEN 'YES' ELSE 'NO' END ;
+	:plsql_block_msg := 'normal end';
 END;
 /		
+
+PROMPT plsql_block_msg 
+PRINT :plsql_block_msg 
+
 SPOOL OFF 
 
 PROMPT ***********************************************************************

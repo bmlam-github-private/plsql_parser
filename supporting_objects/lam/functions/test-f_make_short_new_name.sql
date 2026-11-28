@@ -16,6 +16,7 @@ DECLARE
         dbms_output.put_line( 'prfix: ' || p_prefix|| ' tokens: ' || v_tokens|| ' -> Result: ' || f_make_short_new_name(p_prefix, p_tokens));
     END;
 BEGIN
+if false then 
     -- Test 1: Short string (<= 4 chars) with non-letters suppressed
     test_name(
         'Test 1 (Short string <= 4 with symbols)',
@@ -27,7 +28,7 @@ BEGIN
     test_name(
         'Test 2 (Bracket ignored, short string)',
         'TBL_',
-        sys.odciVarchar2List('(', 'declare_section', 'begin_block' ) -- length <= 4 after ignoring bracket
+        sys.odciVarchar2List('(', 'declare_section', 'begin_block', 'exception_block' , 'end_block' ) -- length <= 4 after ignoring bracket
     );
 
     -- Test 3: Long string (> 4 chars) split by underscore (Consonants from 1st, 1st letter from rest)
@@ -42,7 +43,14 @@ BEGIN
     test_name(
         'Test 4 (Bracket ignored + long string)',
         'VW_',
-        sys.odciVarchar2List('[', 'employee_sal_det')
+        sys.odciVarchar2List('[', 'employee_sal_det', 'tokenA', 'TokenB', 'token_c')
+    );
+end if;	
+    -- Test 5: 
+    test_name(
+        'Test 5: five tokens some are nulls',
+        'VW_',
+        sys.odciVarchar2List('', '(', '+', ')', '')
     );
 END;
 /

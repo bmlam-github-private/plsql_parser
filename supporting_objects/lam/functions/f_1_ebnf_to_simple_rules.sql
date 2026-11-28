@@ -28,18 +28,26 @@ AS
 	v_bracket_found		BOOLEAN := FALSE;
 	-- 
 BEGIN 
+-- *****************************************
+dbms_output.disable; 
+-- *****************************************
 	IF p_lhs IS NULL THEN 
 		RETURN v_final_rules;
 	END IF;
 	-- convert to ebnf rule tokens 
+		dbms_output.put_line($$plsql_unit||':'||$$plsql_line
+			||' p_lhs len: ' ||  length( p_lhs)
+			||' p_rhs len: ' ||  length( p_rhs)
+			||' p_rhs len: ' ||  length( p_rhs)
+			);
 	v_rhs_tokens := parser_rule_util.dbx_tokenize_rhs ( p_rhs );
-	-- populate array with root rule 
+	-- populate array with root rule  
 	v_rules_1st_gen.extend;
-	v_rules_1st_gen(1) := parser_grammar_rule_simple_rec 
+	v_rules_1st_gen(v_rules_1st_gen.last) := parser_grammar_rule_simple_rec 
 			( lhs		=> p_lhs 
  			 ,rhs		=> p_rhs 
  			 ,subrule_no=> 0
- 			 ,lhs_root	=> p_rhs 
+ 			 ,lhs_root	=> p_lhs 
  			 ,source	=> p_source 
 			) ;
 	v_final_rules.extend;

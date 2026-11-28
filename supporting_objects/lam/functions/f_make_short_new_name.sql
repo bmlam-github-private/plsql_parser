@@ -12,6 +12,7 @@ CREATE OR REPLACE FUNCTION  f_make_short_new_name
 	From all further elements, we retain only the first letter regardless of consonant or vowel.
 */ 
 AS 
+	co_print_max_len 	CONSTANT PLS_INTEGER := 50;
     v_start_idx  NUMBER := 1;
     v_str        VARCHAR2(4000);
     v_short      VARCHAR2(4000) := '';
@@ -21,11 +22,20 @@ AS
     v_part_idx   NUMBER := 0;
     v_clean_part VARCHAR2(4000);
     v_cons_part  VARCHAR2(4000);
+    v_printf_tokens  VARCHAR2(4000);
+	v_sql_errocde NUMBER;
+	v_backtrace  log_table.text%type;
 BEGIN 
     -- 1. Handle empty token collections
     IF p_tokens IS NULL OR p_tokens.COUNT = 0 THEN
         RETURN p_prefix;
     END IF;
+	-- Sanity check 
+	FOR i IN 1 .. p_tokens.count LOOP 
+		IF p_tokens( i ) IS NULL THEN 
+			RAISE_APPLICATION_ERROR	( -20001, 'Token '||i||' is empty. Empty tokens indicate up stream error!' );
+		END IF;
+	END LOOP;
 
     -- 2. Check if the first element is a bracket; if so, skip it
     IF p_tokens(1) IN ('(', ')', '[', ']', '{', '}') THEN
@@ -79,10 +89,10 @@ BEGIN
                 -- First element: retain only consonants (letters excluding A, E, I, O, U)
                 v_clean_part := REGEXP_REPLACE(v_part, '[^A-Za-z]', '');
                 v_cons_part := '';
-                FOR i IN 1..LENGTH(v_clean_part) LOOP
-                    IF NOT REGEXP_LIKE(SUBSTR(v_clean_part, i, 1), '^[AEIOUaeiou]$') THEN
-                        v_cons_part := v_cons_part || SUBSTR(v_clean_part, i, 1);
-                    END IF;
+                FOR i IN 1..nvl( LENGTH(v_clean_part), 0 ) LOOP
+					IF NOT REGEXP_LIKE(SUBSTR(v_clean_part, i, 1), '^[AEIOUaeiou]$') THEN
+						v_cons_part := v_cons_part || SUBSTR(v_clean_part, i, 1);
+					END IF;
                 END LOOP;
                 v_short := v_short || v_cons_part;
             ELSE
@@ -97,5 +107,20 @@ BEGIN
 
     -- Return prefix combined with the generated short name
     RETURN p_prefix || '_'||v_short;
+EXCEPTION 
+  WHEN OTHERS THEN 
+	v_backtrace := substr( dbms_utility.format_error_backtrace, 1, 998 );
+    pck_std_log.inf ( v_backtrace );
+	v_sql_errocde := sqlcode; 
+    pck_std_log.err ( a_errno=> v_sql_errocde, a_text => 'v_short len: '||length( v_short ) ||'"'||substr( v_short, 1, co_print_max_len) ||CASE WHEN length( v_short )> co_print_max_len THEN '..' END ||'"' );
+    pck_std_log.err ( a_errno=> v_sql_errocde, a_text => 'p_prefix len: '||length( p_prefix ) ||'"'||substr( p_prefix, 1, co_print_max_len) ||CASE WHEN length( p_prefix )> co_print_max_len THEN '..' END ||'"' );
+    pck_std_log.err ( a_errno=> v_sql_errocde, a_text => 'v_cons_part len: '||length( v_cons_part ) ||'"'||substr( v_cons_part, 1, co_print_max_len) ||CASE WHEN length( v_cons_part )> co_print_max_len THEN '..' END ||'"' );
+    pck_std_log.err ( a_errno=> v_sql_errocde, a_text => 'p_tokens.count: '||p_tokens.count );
+	SELECT listagg( column_value, ';' ) 
+	INTO v_printf_tokens
+	FROM TABLE ( p_tokens );
+    pck_std_log.err ( a_errno=> v_sql_errocde, a_text => 'v_printf_tokens len: '||length( v_printf_tokens ) ||'"'||substr( v_printf_tokens, 1, 500) ||CASE WHEN length( v_printf_tokens )> co_print_max_len THEN '..' END ||'"' );
+
+	RAISE; 
 END;
 /
