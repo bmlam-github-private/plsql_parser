@@ -171,7 +171,7 @@ print :grammar
 
 
 
-SET SERVEROUTPUT off 
+SET SERVEROUTPUT off ECHO OFF 
 PROMPT converting grammar to rule atl_tokens 
 BEGIN 
 	pr_refresh_rat_of_grammar 
@@ -194,7 +194,7 @@ DECLARE
 	v_spec		CLOB; 
 	v_body		CLOB; 
 BEGIN 
-  :plsql_block_msg := 'abort at start'; RETURN; 
+  --:plsql_block_msg := 'abort at start'; RETURN; 
 	--
 	v_spec := parser_grammar_gen. fn_get_parser_package_code ( 
         p_source => :source_key , p_package_name => :package_name 
@@ -265,7 +265,7 @@ DECLARE
 	vtab_lexer_token lexer_token_col;
 	v_success	BOOLEAN; 
 BEGIN 
- :plsql_block_msg:= 'abort at start'; RETURN;
+ --:plsql_block_msg:= 'abort at start'; RETURN;
 	vtab_lexer_token := plsql_lexer. code_to_lang_tokens
 		( pi_code => :test_code_1
 		 ,pi_grammar_source => :source_key 

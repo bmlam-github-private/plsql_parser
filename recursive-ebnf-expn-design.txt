@@ -1,3 +1,51 @@
+New Approach:
+* No longer look for "simple" rule! 
+* each square-bracket-pair in RHS should produce 2 alternative new rules 
+* each curly-bracket-pair is still replaced with a new Symbol, which is the lhs of a new rule, the rhs being the bracketed Content 
+* ask AI how is the precedence of square, curly brackets and pipes! 
+* how to find the most inner bracketing
+
+Prompt: 
+when resolving a complex EBNF rule with nested curly, square, round brackets and pipe signs, is it the best strategy to 
+* first replacing the most inner curly brackets with a new symbols
+* iteratively replace the next inner curly bracket pairs 
+* in the updated ebnf rule and new subrules iteratively create new pair of subrules for each square brackets 
+* in the new subrules, create new subrules for each alternative designated by pipe signs 
+* how should we handle round brackets ?
+
+AI-Response:
+
+	Recommended Order of Operations
+
+	A clean, deterministic pass order avoids precedence bugs:
+
+		Tokenize / parse bracket structure so you know the exact matching spans of { ... }, [ ... ], and ( ... ) (ignoring bracket characters inside quotes/terminals).
+
+		Eliminate innermost bracket pairs first (regardless of {, [, or (—always pick a pair containing no inner brackets):
+
+			{ body } -> new rule Rep_k -> body Rep_k | epsilon (with body already having its internal | handled inside Rep_k).
+
+			[ body ] -> new rule Opt_k -> body | epsilon.
+
+			( body ) -> if body has top-level |, emit Grp_k -> body and substitute Grp_k; if body has no top-level |, unwrap to body.
+
+		Substitute the generated nonterminal into the enclosing rule and repeat until no {, [, or ( remain.
+
+		Split top-level | alternatives in each resulting rule into distinct productions/subrules.
+
+	Key Edge Cases to Guard Against
+
+		Name collisions and length limits: Generate deterministic, unique subrule names (and truncate/hash if your target database or identifier length has limits).
+
+		Empty alternatives (a |  or | b): Explicitly represent epsilon rather than producing an empty production string.
+
+		Left recursion vs. LL(1)/recursive descent: Right-recursive repetition (Rep -> Item Rep | epsilon) is straightforward for LL / recursive-descent parsers, whereas left-recursive forms (Rep -> Rep Item | epsilon) suit bottom-up/LR grammars or left-folded AST builders.
+
+		Quoted literals: Ensure '{', '[', '(', '|', or '}' inside terminal strings are not treated as EBNF meta-symbols.
+
+xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx		
+Discarded soltuion : because replacing the square-bracketed content with a new rule does not achieve the goal of parsing successfully.
+------------------ 
 Signature 
 FUNCTION fn_1_ebnf_to_simple
 (   p_lhs       IN VARCHAR2

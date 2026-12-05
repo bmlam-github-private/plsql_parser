@@ -29,7 +29,7 @@ AS
 	-- 
 BEGIN 
 -- *****************************************
-dbms_output.disable; 
+-- dbms_output.disable; 
 -- *****************************************
 	IF p_lhs IS NULL THEN 
 		RETURN v_final_rules;

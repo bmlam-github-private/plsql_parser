@@ -79,13 +79,13 @@ dbms_output.put_line ( 'Ln'||$$plsql_line||' xx: '			|| vtab_simple_rule.count )
 						  ;
 					END IF; -- lhs_root changed?
 				END IF;	-- dupe INDICATOR already there 
-				pck_std_log.inf ( a_text => substr( 1, 
+				pck_std_log.inf ( a_text => substr( 
 					'Subrule with '
 						||' lhs: '        || vtab_simple_rule( i ).lhs	
 						||' rhs: '        || vtab_simple_rule( i ).rhs	
 						||' subrule_no: ' || vtab_simple_rule( i ).subrule_no
 						||' source:'      || v_source_key 
-					, 900 
+					,1 , 900 
 					) || ' got a dupe with lhs_root: '||vtab_simple_rule( i ).lhs_root 
 				);
 		END;
@@ -108,7 +108,7 @@ dbms_output.put_line ( 'Ln'||$$plsql_line||' xx: '			|| vtab_simple_rule.count )
 	INSERT INTO parser_alt_token 
 	(	lhs,		alt_no,			position,	symbol,			source 
 	) 
-	SELECT t.lhs,	t.alt_no,		t.position, t.symbol,		v_source_key 
+	SELECT DISTINCT t.lhs,	t.alt_no,		t.position, t.symbol,		v_source_key 
 	FROM TABLE ( vtab_rule_alt_token ) t
 	;
 	--
