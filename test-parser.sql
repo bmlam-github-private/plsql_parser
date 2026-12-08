@@ -62,7 +62,7 @@ from parser_alt_token
 where 1 = 1
   and source =  UPPER( 'ora_select_statement' )
 --  and lhs like '<parameter_%'
-  and lhs like 'select_st%'
+  and lhs like 'select_statement'
 --  and instr( symbol , 'express' ) > 0
 --  and instr( lhs, 'express' ) > 0
 order by lhs, alt_no, position
@@ -179,8 +179,26 @@ CROSS JOIN
      ) ) t
 order by lhs_root, lhs, subrule_no    
      ;
-
-set serveroutput on 
+SELECT *
+FROM TABLE ( 
+ f_1_ebnf_to_simple_rules(
+						  p_lhs			=> 'high_level_select_stmt'
+						 ,p_source		=> 'TEST'
+						 --,p_rhs       	=> '[with_clause] query_block { set_operator  query_block} [ order_by_clause ] [for_update_clause]' 
+						 ,p_rhs       	=> '[with_clause] query_block  { set_operator  query_block} ' 
+					 )
+                     )
+ORDER BY lhs, subrule_no                     
+;
+SELECT *
+FROM TABLE ( 
+ f_1_ebnf_to_simple_rules(
+						  p_lhs			=> 'high_level_select_stmt'
+						 ,p_source		=> 'TEST'
+						 ,p_rhs       	=> ' query_block { set_operator  query_block}' 
+					 )
+                     )
+ORDER BY lhs, subrule_no                     
 ;
 --declare x clob; BEGIN 
     select parser_grammar_gen. fn_get_parser_package_code ( 
@@ -214,9 +232,6 @@ SELECT *
 
 select *
 FROM parser_grammar_rule_log
-;
-select *
-from parser_alt_token
 ;
 -- trasient result of fn_grammar_clob_to_rule_tokens
 set serveroutput on 

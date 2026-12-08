@@ -642,3 +642,5 @@ With the first sets computed, we can more efficiently parse the alternatives one
 	
 	in ora_select_statement grammar, the rule for alias got 2 identical subrules. I modified pr_refresh_rat_of_grammar to avoid UK violation and minutiously indicate such occurrence in log table. That needs to be tested  
 	
+2026.12.08:
+	Tested pr_get_innermost_bracket_pair. To be integrated! 

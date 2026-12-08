@@ -43,6 +43,12 @@ AI-Response:
 
 		Quoted literals: Ensure '{', '[', '(', '|', or '}' inside terminal strings are not treated as EBNF meta-symbols.
 
+Algorith to find the inner most bracket: 
+
+1. santity check: all brackets must be paired! We accept the risk that the pairing may be screwed : ( [ ) ]
+2. scan from left to right for any open bracket, store the position, type, level 
+3. the bracket of the highest level is the innermost bracket !
+
 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx		
 Discarded soltuion : because replacing the square-bracketed content with a new rule does not achieve the goal of parsing successfully.
 ------------------ 
