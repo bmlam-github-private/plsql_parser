@@ -45,7 +45,7 @@ DECLARE
 	END;
 BEGIN
 	-- 
-IF FALSE THEN 
+IF TRUE THEN 
 	run_test
 		( p_test_name => '1: Integer with optional sign'
 		 ,p_lhs		=> 'integer'

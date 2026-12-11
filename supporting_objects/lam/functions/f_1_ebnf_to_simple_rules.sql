@@ -25,7 +25,25 @@ AS
 	v_open_idx  		NUMBER ;
 	v_clos_idx  		NUMBER ;
 	v_non_flat_cnt  	NUMBER;
-	-- 
+	-- ======================================================================
+	FUNCTION f_get_non_flats_count ( p_rhs   VARCHAR2 ) 
+	RETURN NUMBER 
+	AS 
+		v_return NUMBER;
+	BEGIN 	
+		SELECT COUNT(1) 
+		INTO v_return 
+		FROM TABLE ( parser_rule_util. dbx_tokenize_rhs( p_rhs) ) t
+		WHERE t.column_value IN 
+				( '(', ')'
+				 ,'[', ']'
+				 ,'{', '}'
+				 ,'|'
+				)
+				;
+		RETURN v_return; 
+	END f_get_non_flats_count ;
+	-- ======================================================================
 BEGIN 
 -- *****************************************
 -- dbms_output.disable; 
@@ -139,31 +157,36 @@ BEGIN
 						 ,p_rhs_tokens => v_rhs_tokens
 						,p_source  	=> p_source
 						);
-        dbms_output.put_line($$plsql_unit||':'||$$plsql_line||' v_new_rules.count: ' ||  v_new_rules.count);
+        dbms_output.put_line($$plsql_unit||':'||$$plsql_line||' ***** v_new_rules.count: ' ||  v_new_rules.count ||' ***************');
 			ELSE 
 				RAISE_APPLICATION_ERROR( -20001, 'Return value of f_rule_is_simple not expected: '||v_innermost_bracket );
 			END CASE;
 			--
-			v_rules_2nd_gen := v_rules_2nd_gen MULTISET UNION ALL v_new_rules;
+			dbms_output.put_line($$plsql_unit||':'||$$plsql_line||' v_rules_2nd_gen.count: ' ||  v_rules_2nd_gen.count);
+			-- gateway to route new rules to "final" or "need-further-processing" 
+			FOR iw IN 1 .. v_new_rules.count LOOP 
+				 v_non_flat_cnt := f_get_non_flats_count( p_rhs=> v_new_rules( iw ).rhs ) ;
+				dbms_output.put_line('   new rule '||iw||' rhs: ' ||  v_new_rules( iw ).rhs ||' v_non_flat_cnt: '||v_non_flat_cnt );
+				IF v_non_flat_cnt  = 0 
+				THEN 
+					v_return.extend; v_return( v_return.last ) := v_new_rules( iw );
+				ELSE 
+					v_return_temp.extend; v_return_temp( v_return_temp.last ) := v_new_rules( iw );
+				END IF;
+			END LOOP;
+			--v_rules_2nd_gen := v_rules_2nd_gen MULTISET UNION ALL v_new_rules;
 		END LOOP; -- over v_rules_1st_gen 
 		dbms_output.put_line ( rpad( '*', 80, '*' ) );
+        dbms_output.put_line($$plsql_unit||':'||$$plsql_line||' v_return.count:        ' ||  v_return.count);
         dbms_output.put_line($$plsql_unit||':'||$$plsql_line||' v_rules_2nd_gen.count: ' ||  v_rules_2nd_gen.count);
 		v_rules_1st_gen := v_rules_2nd_gen;
+		v_rules_2nd_gen := parser_grammar_rule_simple_col();
 		-- 
 	END LOOP; -- loop forever with loop count check 
 	-- Filter to simple rules for return 
 	FOR i IN 1 .. v_return_temp.count 
 	LOOP
-		SELECT COUNT(1) 
-		INTO v_non_flat_cnt 
-		FROM TABLE ( parser_rule_util. dbx_tokenize_rhs( v_return_temp( i ).rhs ) ) t
-		WHERE t.column_value IN 
-			( '(', ')'
-			 ,'[', ']'
-			 ,'{', '}'
-			 ,'|'
-			)
-			;
+		v_non_flat_cnt := f_get_non_flats_count ( p_rhs => v_return_temp( i ).rhs );
 		IF v_non_flat_cnt = 0 
 		THEN 
 			v_return.extend;
