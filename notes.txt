@@ -644,3 +644,7 @@ With the first sets computed, we can more efficiently parse the alternatives one
 	
 2026.12.08:
 	Tested pr_get_innermost_bracket_pair. To be integrated! 
+	
+2026.12.11:
+	Integrated pr_get_innermost_bracket_pair. First test ran into infinite loop. f_1_ebnf_to_simple_rules modified, compiled but not tested yet. 
+	
