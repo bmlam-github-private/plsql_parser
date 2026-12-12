@@ -16,6 +16,8 @@ DECLARE
     ( p_test_name  VARCHAR2
      ,p_lhs        VARCHAR2
      ,p_lhs_root   VARCHAR2
+     ,p_open_idx   NUMBER DEFAULT NULL 
+     ,p_clos_idx   NUMBER DEFAULT NULL  
      ,p_tokens     sys.odciVarchar2List
     ) IS
 		v_input_rhs Varchar2( 4000 );
@@ -35,8 +37,8 @@ DECLARE
 				( p_lhs			=> p_lhs 
 				 ,p_lhs_root	=> p_lhs_root 
 				 ,p_rhs_tokens	=> p_tokens 
-				 ,p_open_idx	=> NULL 
-				 ,p_close_idx	=> NULL 
+				 ,p_open_idx	=> p_open_idx
+				 ,p_close_idx	=> p_clos_idx 
 				 --,p_source  VARCHAR2 DEFAULT 'DUMMY'
 				) ;
                      
@@ -55,29 +57,78 @@ DECLARE
         dbms_output.put_line(CHR(10));
     END run_test;
 BEGIN
-    -- Test Case 1: Integer with optional sign 
+    -- 
     run_test(
-        p_test_name => '1: Integer with optional sign',
+        p_test_name => 'optional sign rhs fully in brackets',
+        p_lhs       => 'opt_sign',
+        p_lhs_root  => 'stmt_root',
+        p_open_idx  => 1,
+        p_clos_idx  => 5,
+        p_tokens    => sys.odciVarchar2List('[', '"+"',  '|',  '"-"', ']' )
+    );
+    -- 
+    run_test(
+        p_test_name => 'optional sign with head',
+        p_lhs       => 'opt_sign',
+        p_lhs_root  => 'stmt_root',
+        p_open_idx  => 2,
+        p_clos_idx  => 6,
+        p_tokens    => sys.odciVarchar2List('Head', '[', '"+"',  '|',  '"-"', ']' )
+    );
+	--
+    run_test(
+        p_test_name => 'optional sign with tail',
+        p_lhs       => 'opt_sign',
+        p_lhs_root  => 'stmt_root',
+        p_open_idx  => 1,
+        p_clos_idx  => 5,
+        p_tokens    => sys.odciVarchar2List(  '[', '"+"',  '|',  '"-"', ']', 'Tail' )
+    );
+	--
+    run_test(
+        p_test_name => 'Integer with optional sign',
         p_lhs       => 'integer',
         p_lhs_root  => 'stmt_root',
+        p_open_idx  => 1,
+        p_clos_idx  => 5,
         p_tokens    => sys.odciVarchar2List('[', '"+"',  '|',  '"-"', ']', 'digit', '{', 'digit', '}')
     );
-if false then 
-    -- Test Case 5: Wrong bracket pair
+    -- 
     run_test(
-        p_test_name => '5: Wrong bracket pair',
+         p_test_name => 'No pipes within brackets'
+        ,p_lhs       => 'no_pipes'
+        ,p_lhs_root  => 'stmt_root'
+        ,p_open_idx  => 2
+        ,p_clos_idx  => 5
+        ,p_tokens    => sys.odciVarchar2List('head', '[', 'A',  'B', ']', 'c')
+    );
+    -- 
+    run_test(
+         p_test_name => 'No pipes within brackets No header '
+        ,p_lhs       => 'no_pipes'
+        ,p_lhs_root  => 'stmt_root'
+        ,p_open_idx  => 1
+        ,p_clos_idx  => 4
+        ,p_tokens    => sys.odciVarchar2List( '[', 'A',  'B', ']', 'c')
+    );
+    -- 
+    run_test(
+         p_test_name => 'No pipes within brackets No Tail '
+        ,p_lhs       => 'no_pipes'
+        ,p_lhs_root  => 'stmt_root'
+        ,p_open_idx  => 2
+        ,p_clos_idx  => 5
+        ,p_tokens    => sys.odciVarchar2List( 'head', '[', 'A',  'B', ']')
+    );
+if false then 
+    -- 
+    run_test(
+        p_test_name => 'Wrong bracket pair',
         p_lhs       => 'arg_list',
         p_lhs_root  => 'arg_list',
         p_tokens    => sys.odciVarchar2List('expression', '{', 'expression', '}')
     );
 end if;
-    -- Test Case optional sign 
-    run_test(
-        p_test_name => ' optional sign',
-        p_lhs       => 'opt_sign',
-        p_lhs_root  => 'stmt_root',
-        p_tokens    => sys.odciVarchar2List('[', '"+"',  '|',  '"-"', ']' )
-    );
-
+--
 END;
 /

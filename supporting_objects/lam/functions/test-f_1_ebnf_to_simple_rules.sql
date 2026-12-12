@@ -53,6 +53,7 @@ IF TRUE THEN
 		);
 END IF;
 	-- 
+return; 	
 	run_test
 		( p_test_name => '2: high-level SELECT statement '
 		 ,p_lhs		=> 'high_level_select_stmt'

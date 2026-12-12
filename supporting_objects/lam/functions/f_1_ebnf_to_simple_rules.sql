@@ -13,9 +13,9 @@ AS
 	-- 
 	v_return      		parser_grammar_rule_simple_col :=  parser_grammar_rule_simple_col();
 	--
-	v_return_temp 		parser_grammar_rule_simple_col :=  parser_grammar_rule_simple_col();
     v_rules_1st_gen 	parser_grammar_rule_simple_col :=  parser_grammar_rule_simple_col();
     v_rules_2nd_gen 	parser_grammar_rule_simple_col :=  parser_grammar_rule_simple_col();
+	v_return_temp 		parser_grammar_rule_simple_col :=  parser_grammar_rule_simple_col(); -- do we really need both this and v_rules_2nd_gen ?
     v_new_rules 		parser_grammar_rule_simple_col;
 	v_rhs_tokens		sys.odciVarchar2List;
 	v_innermost_bracket 	VARCHAR2(100);
@@ -166,12 +166,13 @@ BEGIN
 			-- gateway to route new rules to "final" or "need-further-processing" 
 			FOR iw IN 1 .. v_new_rules.count LOOP 
 				 v_non_flat_cnt := f_get_non_flats_count( p_rhs=> v_new_rules( iw ).rhs ) ;
-				dbms_output.put_line('   new rule '||iw||' rhs: ' ||  v_new_rules( iw ).rhs ||' v_non_flat_cnt: '||v_non_flat_cnt );
+				dbms_output.put_line('   new rule '||iw||' lhs: ' ||  rpad(v_new_rules( iw ).lhs, 50, ' ') ||iw||' rhs: ' ||  v_new_rules( iw ).rhs ||' v_non_flat_cnt: '||v_non_flat_cnt );
 				IF v_non_flat_cnt  = 0 
 				THEN 
 					v_return.extend; v_return( v_return.last ) := v_new_rules( iw );
 				ELSE 
-					v_return_temp.extend; v_return_temp( v_return_temp.last ) := v_new_rules( iw );
+					v_rules_2nd_gen.extend; v_rules_2nd_gen( v_rules_2nd_gen.last ) := v_new_rules( iw );
+					v_return_temp.extend; 	v_return_temp  ( v_return_temp.last   ) := v_new_rules( iw );
 				END IF;
 			END LOOP;
 			--v_rules_2nd_gen := v_rules_2nd_gen MULTISET UNION ALL v_new_rules;

@@ -12,12 +12,15 @@ CREATE OR REPLACE FUNCTION f_ebnf_flatten_optional
 	anonym_block ::= [declare_section] begin_block 
 
    The function produces these new rules: 
-   * lhs: idem 	alternative 1	rhs = square brackets removed and remaining symbols 
+   * lhs: idem 	alternative 1a  rhs = square brackets removed and remaining symbols 
+   * lhs: idem 	alternative 1b  rhs = replacement_of_bracketed_content_if_pipes_exist_inside ... remaining symbols 
    * lhs: idem 	alternative 2	rhs = the content within the square brackets removed
 
 	Example produces: 
 	 anonym_block (alternative 1 ) 	::= declare_section begin_block 
 	 anonym_block (alternative 2 )	::=                 begin_block 
+	
+	Special treatment wheh RHS is completely with the brackets! 
 	
 	Discarded solution: following is discarded because if epsilon is right at the beginning, we can not match it! 
 	  the function returns two rows plus 1 row, each represented by type parser_grammar_rule_simple.
@@ -30,69 +33,124 @@ AS
 	v_return parser_grammar_rule_simple_col := parser_grammar_rule_simple_col();
 	v_head			VARCHAR2(1000);
 	v_tail			VARCHAR2(1000);
-	v_new_rhs		VARCHAR2(1000);
-	v_temp_tokens   sys.odciVarchar2List;
-	v_open_idx		NUMBER;
-	v_close_idx		NUMBER;
+	v_replace_in_orig_rhs		VARCHAR2(1000);
+	v_child_lhs		parser_grammar_rule_simple.lhs%TYPE;
+	v_child_rhs		parser_grammar_rule_simple.rhs%TYPE;
+	v_replacement_tokens   sys.odciVarchar2List := sys.odciVarchar2List() ;
+	v_pipe_cnt 		NUMBER; 
 BEGIN 
-	v_open_idx 	:= p_open_idx;
-	v_close_idx	:= p_close_idx;
-	IF v_open_idx IS NULL OR v_close_idx IS NULL 
+	dbms_output.put_line ( $$plsql_unit||':'||$$plsql_line||' p_open_idx: '||p_open_idx ||' p_close_idx: '|| p_close_idx);
+	-- SPECIAL CASE: rhs is completely within bracket 
+	IF p_open_idx = 1 AND p_close_idx = p_rhs_tokens.count 
 	THEN 
-		DECLARE 
-			v_type_dummy 	VARCHAR2(100);
-		BEGIN 
-			pr_locate_first_bracket_pair
-				(p_input_tokens => p_rhs_tokens
-				,po_type        => v_type_dummy 
-				,po_open_idx    => v_open_idx 
-				,po_close_idx   => v_close_idx 
+		FOR i IN 2 .. p_rhs_tokens.count - 1
+		LOOP 
+			v_replace_in_orig_rhs := CASE WHEN v_replace_in_orig_rhs IS NOT NULL THEN v_replace_in_orig_rhs||' ' END 
+			|| p_rhs_tokens( i )
+			;
+		END LOOP; 
+		v_return.extend ;
+		v_return( v_return.last ) := parser_grammar_rule_simple_rec 
+				( lhs        => p_lhs
+				 ,rhs        => v_replace_in_orig_rhs
+				 ,lhs_root   => p_lhs_root
+				 ,subrule_no => 1 
+				 ,source     => p_source
 				);
-			IF v_type_dummy <> 'SQUARE_BRK' 
-			THEN 
-				RAISE_APPLICATION_ERROR( -20001, 'No brackets positions given and no square brackets pair found!' );
-			END IF;
-		END;
-	END IF; 
-	dbms_output.put_line ( $$plsql_unit||':'||$$plsql_line||' v_open_idx: '||v_open_idx ||' v_close_idx: '|| v_close_idx);
+		-- 
+		v_return.extend ;
+		v_return( v_return.last ) := parser_grammar_rule_simple_rec 
+				( lhs        => p_lhs
+				 ,rhs        => 'EPSILON' 
+				 ,lhs_root   => p_lhs_root
+				 ,subrule_no => 2
+				 ,source     => p_source
+				);
+		-- 
+		RETURN v_return; 
+		-- 
+	END IF;
 	-- 
 	-- Row/Alternative 1 with brackets removed 
-	WITH ordered AS (
-		SELECT column_value 	AS tok 
-			,  ROWNUM			AS pos 
-		FROM TABLE ( p_rhs_tokens )
-		ORDER BY pos 
-	)
-	SELECT listagg( tok , ' ' ) WITHIN GROUP ( ORDER BY pos )
-	INTO v_new_rhs
-	FROM ordered 
-	WHERE pos NOT IN ( v_open_idx , v_close_idx )
+	FOR i IN 1 .. p_rhs_tokens.count  
+	LOOP 
+		CASE
+		WHEN 	i < p_open_idx 
+		THEN -- head 
+			  v_head := CASE WHEN v_head IS NOT NULL THEN v_head||' ' END 
+				||p_rhs_tokens(i)
+				;
+		WHEN i BETWEEN p_open_idx AND p_close_idx 
+		THEN 
+			  v_replacement_tokens.extend; v_replacement_tokens( v_replacement_tokens.last ) := p_rhs_tokens(i); 
+		WHEN i > p_close_idx 
+		THEN -- tail 
+			  v_tail := CASE WHEN v_tail IS NOT NULL THEN v_tail||' ' END 
+				||p_rhs_tokens(i)
+				;
+		END CASE;
+	END LOOP;
+	-- Check if there are pipes in v_replacement_tokens 
+	SELECT count(1) 
+	INTO v_pipe_cnt 
+	FROM TABLE( v_replacement_tokens ) t
+	WHERE t.column_value = '|'
 	;
-	v_return.extend ;
-	v_return( v_return.last ) := parser_grammar_rule_simple_rec 
-            ( lhs        => p_lhs
-             ,rhs        => v_new_rhs
-             ,lhs_root   => p_lhs_root
-             ,subrule_no => 1 
-             ,source     => p_source
-            );
+	-- From the bracketed tokens build replacement with or withOUT new symbol  
+	FOR i IN 1 .. v_replacement_tokens.count LOOP 
+		IF 	v_pipe_cnt = 0 
+		THEN -- replacement are the tokens without brackets 
+			IF i BETWEEN 2 AND v_replacement_tokens.count - 1 
+			THEN 
+				v_replace_in_orig_rhs := CASE WHEN v_replace_in_orig_rhs IS NOT NULL THEN v_replace_in_orig_rhs||' ' END 
+					|| v_replacement_tokens( i )
+					;
+			END IF;
+		ELSE -- replacement is a new symbol, the child rhs being the bracketed content including brackets 
+			v_child_rhs := CASE WHEN v_child_rhs IS NOT NULL THEN v_child_rhs||' ' END 
+				|| v_replacement_tokens( i )
+				;
+		END IF;
+	END LOOP;
+	-- 
+	IF v_pipe_cnt = 0 
+	THEN 
+		v_return.extend ;
+		v_return( v_return.last ) := parser_grammar_rule_simple_rec 
+				( lhs        => p_lhs
+				 ,rhs        => v_head||' '||v_replace_in_orig_rhs||' '||v_tail 
+				 ,lhs_root   => p_lhs_root
+				 ,subrule_no => 1 
+				 ,source     => p_source
+				);
+	ELSE 
+		v_child_lhs := f_make_short_new_name( p_prefix => p_lhs, p_tokens=> v_replacement_tokens );
+		--
+		-- bracketed content replaced by new symbol 
+		v_return.extend ;
+		v_return( v_return.last ) := parser_grammar_rule_simple_rec 
+				( lhs        => p_lhs
+				 ,rhs        => v_head||' '||v_child_lhs||' '||v_tail 
+				 ,lhs_root   => p_lhs_root
+				 ,subrule_no => 1 
+				 ,source     => p_source
+				);
+		-- child rule due to pipes 
+		v_return.extend ;
+		v_return( v_return.last ) := parser_grammar_rule_simple_rec 
+				( lhs        => v_child_lhs
+				 ,rhs        => v_child_rhs 
+				 ,lhs_root   => p_lhs_root
+				 ,subrule_no => 1 
+				 ,source     => p_source
+				);
+	END IF;
 	-- 
 	-- Row/Alternative 2 with bracketed content removed 
-	WITH ordered AS (
-		SELECT column_value 	AS tok 
-			,  ROWNUM			AS pos 
-		FROM TABLE ( p_rhs_tokens )
-		ORDER BY pos 
-	)
-	SELECT listagg ( tok, ' ' ) WITHIN GROUP ( ORDER BY pos )
-	INTO v_new_rhs 
-	FROM ordered 
-	WHERE pos NOT BETWEEN v_open_idx AND v_close_idx
-	;
 	v_return.extend ;
 	v_return( v_return.last ) := parser_grammar_rule_simple_rec 
             ( lhs        => p_lhs
-             ,rhs        => v_new_rhs
+             ,rhs        => v_head||' '||v_tail 
              ,lhs_root   => p_lhs_root
              ,subrule_no => 2
              ,source     => p_source

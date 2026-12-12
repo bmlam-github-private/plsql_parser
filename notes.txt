@@ -631,7 +631,7 @@ With the first sets computed, we can more efficiently parse the alternatives one
 	
 2026.11.21:
 	Test drive for the most basic grammer signed integer should be OK if "token match" is more granular and did not abstract signed integer to NUMBER_LITERAL. Next test grammar can be more complex. 
-	Still the bracketing stuff has not been thouroughly tested! May a grammar for a simple SELECT statement is appropiate!
+	Still the bracketing stuff has not been thouroughly tested! May a grammar for a simple SELfECT statement is appropiate!
 	
 2026.11.28:
 	Waste 90 minutest to fix a stupid error: FOR i IN .. LENGTH( v_str ) while str is NULL which raises an error with line pointing to END LOOP; 
@@ -648,3 +648,7 @@ With the first sets computed, we can more efficiently parse the alternatives one
 2026.12.11:
 	Integrated pr_get_innermost_bracket_pair. First test ran into infinite loop. f_1_ebnf_to_simple_rules modified, compiled but not tested yet. 
 	Afternoon session: modified and compiled f_1_ebnf_to_simple_rules . need further testing 
+	
+2026.12.12:
+	Helas! ebnf_flatten_optional obviously was buggy. Modultest ok. But integration in f_simplify_1_ebnf ? 
+	Simple test with INTEGER looks ok. more complex testing needed
